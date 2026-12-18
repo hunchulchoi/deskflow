@@ -91,12 +91,6 @@ add_library(deskflow_tailscale_core STATIC
   ITailscaleTransport.h
   TailscaleNode.h
   TailscaleNode.cpp
-  TailscaleListenSocket.h
-  TailscaleListenSocket.cpp
-  TailscaleDataSocket.h
-  TailscaleDataSocket.cpp
-  TailscaleSocketFactory.h
-  TailscaleSocketFactory.cpp
 )
 
 target_link_libraries(deskflow_tailscale_core
