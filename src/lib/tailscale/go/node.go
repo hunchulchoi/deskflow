@@ -65,11 +65,12 @@ func ensureStateDir(dir string) error {
 }
 
 type managedNode struct {
-	srv      *tsnet.Server
-	ctx      context.Context
-	cancel   context.CancelFunc
-	readyCh  chan struct{}
-	readyMu  sync.RWMutex
+	srv       *tsnet.Server
+	ctx       context.Context
+	cancel    context.CancelFunc
+	readyCh   chan struct{}
+	watchDone chan struct{}
+	readyMu   sync.RWMutex
 	ready    bool
 	hostname string
 	ip       string
@@ -102,12 +103,13 @@ func startManagedNode(hostname, stateDir string, sink statusSink) (*managedNode,
 
 	ctx, cancel := context.WithCancel(context.Background())
 	mn := &managedNode{
-		srv:      srv,
-		ctx:      ctx,
-		cancel:   cancel,
-		readyCh:  make(chan struct{}),
-		hostname: normHost,
-		sink:     sink,
+		srv:       srv,
+		ctx:       ctx,
+		cancel:    cancel,
+		readyCh:   make(chan struct{}),
+		watchDone: make(chan struct{}),
+		hostname:  normHost,
+		sink:      sink,
 	}
 
 	if sink != nil {
@@ -119,6 +121,7 @@ func startManagedNode(hostname, stateDir string, sink statusSink) (*managedNode,
 }
 
 func (m *managedNode) watchIPN() {
+	defer close(m.watchDone)
 	lc, err := m.srv.LocalClient()
 	if err != nil {
 		m.fail(fmt.Errorf("local client error: %w", err))
@@ -244,6 +247,7 @@ func (m *managedNode) stop() error {
 	m.closeOne.Do(func() {
 		m.cancel()
 		err = m.srv.Close()
+		<-m.watchDone
 		if m.sink != nil {
 			m.sink(statusStopped, "")
 		}

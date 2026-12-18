@@ -1,0 +1,14 @@
+LIBRARY deskflow_tsnet
+EXPORTS
+  ts_node_start
+  ts_node_wait_ready
+  ts_node_stop
+  ts_listen
+  ts_accept
+  ts_listener_close
+  ts_dial
+  ts_conn_read
+  ts_conn_write
+  ts_conn_close_read
+  ts_conn_close_write
+  ts_conn_close

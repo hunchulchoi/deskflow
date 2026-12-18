@@ -125,3 +125,15 @@ func TestManagedConnReadWriteClose(t *testing.T) {
 		t.Fatalf("close failed: %v", err)
 	}
 }
+
+func TestInvalidHandleErrors(t *testing.T) {
+	if _, ok := nodes.get(999999); ok {
+		t.Fatal("expected unknown node handle to be missing")
+	}
+	if _, ok := listeners.get(999999); ok {
+		t.Fatal("expected unknown listener handle to be missing")
+	}
+	if _, ok := conns.get(999999); ok {
+		t.Fatal("expected unknown conn handle to be missing")
+	}
+}
