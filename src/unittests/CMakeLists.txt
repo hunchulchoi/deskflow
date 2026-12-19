@@ -35,10 +35,20 @@ function(create_test)
 
   add_executable(${m_NAME} ${m_SOURCE})
   target_link_libraries(${m_NAME} ${m_DEPENDS} ${m_LIBS} Qt::Test)
+  if(UNIX)
+    set_target_properties(${m_NAME} PROPERTIES
+      BUILD_RPATH "$<TARGET_FILE_DIR:deskflow_tsnet_shared>"
+    )
+  endif()
   if (CMAKE_CXX_BYTE_ORDER STREQUAL "BIG_ENDIAN")
     target_compile_definitions(${m_NAME} PUBLIC WORDS_BIGENDIAN=1)
   endif()
   add_test(NAME ${m_NAME} COMMAND $<TARGET_FILE:${m_NAME}> WORKING_DIRECTORY ${m_WORKING_DIRECTORY})
+  if(WIN32)
+    set_tests_properties(${m_NAME} PROPERTIES
+      ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:deskflow_tsnet_shared>"
+    )
+  endif()
   set_tests_properties(${m_NAME} PROPERTIES DEPENDS ${m_DEPENDS})
   set_property(GLOBAL APPEND PROPERTY ${CMAKE_PROJECT_NAME}_tests ${m_NAME})
 
