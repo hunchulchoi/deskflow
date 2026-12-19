@@ -94,6 +94,9 @@ Q_SIGNALS:
   void retryIn(int seconds);
   void peerFingerprint(const QString &fingerprint);
   void missingKeyboardLayouts(const QString &layouts);
+  void tailscaleAuthUrl(const QString &url);
+  void tailscaleReady(const QString &hostname, const QString &ip);
+  void tailscaleError(const QString &message);
 
 private Q_SLOTS:
   void onProcessFinished(int exitCode, QProcess::ExitStatus);

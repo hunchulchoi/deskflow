@@ -664,6 +664,15 @@ void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString
              (m_mode != Settings::Client ||
               (m_mode == Settings::Client && Settings::value(Settings::Client::LanguageSync).toBool()))) {
     Q_EMIT missingKeyboardLayouts(args);
+  } else if (command == "tailscaleAuthUrl") {
+    Q_EMIT tailscaleAuthUrl(args);
+  } else if (command == "tailscaleReady") {
+    const auto parts = args.split('|');
+    const QString host = parts.value(0);
+    const QString ip = parts.value(1);
+    Q_EMIT tailscaleReady(host, ip);
+  } else if (command == "tailscaleError") {
+    Q_EMIT tailscaleError(args);
   }
 }
 

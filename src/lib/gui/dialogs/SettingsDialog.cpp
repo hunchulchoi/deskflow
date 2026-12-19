@@ -121,6 +121,7 @@ void SettingsDialog::initConnections() const
   // Connect modifiable controls
   connect(ui->rbIconMono, &QRadioButton::toggled, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->sbPort, &QSpinBox::valueChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
+  connect(ui->lineTailscaleHostname, &QLineEdit::textChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboLogLevel, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboInterface, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
   connect(ui->comboTlsKeyLength, &QComboBox::currentIndexChanged, this, &SettingsDialog::setButtonBoxEnabledButtons);
@@ -221,6 +222,7 @@ void SettingsDialog::updateText()
 void SettingsDialog::accept()
 {
   Settings::setValue(Settings::Core::Port, ui->sbPort->value());
+  Settings::setValue(Settings::Tailscale::Hostname, ui->lineTailscaleHostname->text().trimmed());
   Settings::setValue(Settings::Core::Interface, ui->comboInterface->currentData());
   Settings::setValue(Settings::Log::Level, ui->comboLogLevel->currentData());
   Settings::setValue(Settings::Log::ToFile, ui->groupLogToFile->isChecked());
@@ -256,6 +258,7 @@ void SettingsDialog::accept()
 void SettingsDialog::loadFromConfig()
 {
   ui->sbPort->setValue(Settings::value(Settings::Core::Port).toInt());
+  ui->lineTailscaleHostname->setText(Settings::value(Settings::Tailscale::Hostname).toString());
   ui->comboLogLevel->setCurrentIndex(
       ui->comboLogLevel->findData(Settings::logLevelText(), Qt::UserRole, Qt::MatchFixedString)
   );
@@ -318,9 +321,9 @@ void SettingsDialog::updateTlsControls()
 
   ui->lineTlsCertPath->setText(certificate);
   ui->cbRequireClientCert->setChecked(Settings::value(Settings::Security::CheckPeers).toBool());
-  ui->groupSecurity->setChecked(TlsUtility::isEnabled());
-
-  ui->groupSecurity->setEnabled(Settings::isWritable());
+  ui->groupSecurity->setChecked(false);
+  ui->groupSecurity->setEnabled(false);
+  ui->groupSecurity->setToolTip(tr("Managed automatically by embedded Tailscale (WireGuard)."));
 
   updateTlsControlsEnabled();
 }
@@ -369,7 +372,9 @@ void SettingsDialog::updateControls()
   const bool logToFile = ui->groupLogToFile->isChecked();
 
   ui->sbPort->setEnabled(writable);
-  ui->comboInterface->setEnabled(writable);
+  ui->lineTailscaleHostname->setEnabled(writable);
+  ui->comboInterface->setEnabled(false);
+  ui->comboInterface->setToolTip(tr("Disabled in Tailscale-only mode (0 host OS TCP ports opened)."));
   ui->comboLogLevel->setEnabled(writable);
   ui->groupLogToFile->setEnabled(writable);
   ui->comboLanguage->setEnabled(writable);
@@ -424,6 +429,7 @@ bool SettingsDialog::isModified() const
 
   bool modified =
       (ui->sbPort->value() != Settings::value(Settings::Core::Port).toInt()) ||
+      (ui->lineTailscaleHostname->text().trimmed() != Settings::value(Settings::Tailscale::Hostname).toString()) ||
       (ui->comboLogLevel->currentData() != Settings::logLevelText()) ||
       (ui->groupLogToFile->isChecked() != Settings::value(Settings::Log::ToFile).toBool()) ||
       (ui->lineLogFilename->text() != Settings::value(Settings::Log::File).toString()) ||
@@ -459,6 +465,7 @@ bool SettingsDialog::isDefault() const
 
   return (
       (ui->sbPort->value() == Settings::defaultValue(Settings::Core::Port).toInt()) &&
+      (ui->lineTailscaleHostname->text().trimmed().isEmpty()) &&
       (ui->comboLogLevel->currentIndex() == logLevelIndex) &&
       (ui->groupLogToFile->isChecked() == Settings::defaultValue(Settings::Log::ToFile).toBool()) &&
       (ui->lineLogFilename->text() == Settings::defaultValue(Settings::Log::File).toString()) &&
@@ -487,6 +494,7 @@ bool SettingsDialog::isDefault() const
 void SettingsDialog::resetToDefault()
 {
   ui->sbPort->setValue(Settings::defaultValue(Settings::Core::Port).toInt());
+  ui->lineTailscaleHostname->clear();
   ui->comboLogLevel->setCurrentIndex(
       static_cast<int>(LogLevel::fromOption(Settings::defaultValue(Settings::Log::Level).toString()))
   );

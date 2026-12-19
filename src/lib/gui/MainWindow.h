@@ -27,6 +27,7 @@
 
 class QAction;
 class QMenu;
+class QMessageBox;
 class QLocalServer;
 
 class DeskflowApplication;
@@ -141,6 +142,10 @@ private:
   void toggleCanRunCore(bool enableButtons);
   void remoteHostChanged(const QString &newRemoteHost);
   void updateIpLabel(const QStringList &addresses);
+  void handleTailscaleAuthUrl(const QString &url);
+  void handleTailscaleReady(const QString &hostname, const QString &ip);
+  void handleTailscaleError(const QString &message);
+  void closeTailscaleAuthDialog();
   void updateTimeoutDelay(int newDelay);
   void setHelpFilePath();
   void showHelpViewer() const;
@@ -212,4 +217,10 @@ private:
   QStringList m_serverStartIPs;
   QString m_serverStartSuggestedIP;
   QUrl m_helpPath;
+
+  // Tailscale tsnet UI state
+  QString m_tailscaleHostname;
+  QString m_tailscaleIp;
+  QString m_lastTailscaleAuthUrl;
+  QMessageBox *m_tailscaleAuthDialog = nullptr;
 };

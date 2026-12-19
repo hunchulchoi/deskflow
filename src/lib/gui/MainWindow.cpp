@@ -33,6 +33,7 @@
 #include "widgets/StatusBar.h"
 
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -286,6 +287,9 @@ void MainWindow::connectSlots()
   connect(&m_coreProcess, &CoreProcess::retryIn, this, &MainWindow::updateTimeoutDelay);
   connect(&m_coreProcess, &CoreProcess::peerFingerprint, this, &MainWindow::handlePeerFingerprint);
   connect(&m_coreProcess, &CoreProcess::missingKeyboardLayouts, this, &MainWindow::handleMissingKeyboardLayouts);
+  connect(&m_coreProcess, &CoreProcess::tailscaleAuthUrl, this, &MainWindow::handleTailscaleAuthUrl);
+  connect(&m_coreProcess, &CoreProcess::tailscaleReady, this, &MainWindow::handleTailscaleReady);
+  connect(&m_coreProcess, &CoreProcess::tailscaleError, this, &MainWindow::handleTailscaleError);
 
   connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
 
@@ -969,6 +973,12 @@ void MainWindow::updateStatus()
 void MainWindow::coreProcessStateChanged(ProcessState state)
 {
   using enum ProcessState;
+  if (state == Stopped) {
+    m_tailscaleHostname.clear();
+    m_tailscaleIp.clear();
+    m_lastTailscaleAuthUrl.clear();
+    closeTailscaleAuthDialog();
+  }
   updateStatus();
   if (state == Started) {
     qDebug() << "recording that core has started";
@@ -1287,6 +1297,24 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
     return;
   }
 
+  if (!m_tailscaleHostname.isEmpty() || !m_tailscaleIp.isEmpty()) {
+    const QString display = !m_tailscaleHostname.isEmpty() && !m_tailscaleIp.isEmpty()
+                                ? QStringLiteral("%1 (%2)").arg(m_tailscaleHostname, m_tailscaleIp)
+                                : (!m_tailscaleHostname.isEmpty() ? m_tailscaleHostname : m_tailscaleIp);
+    ui->lblIpAddresses->setText(tr("Tailscale: %1").arg(display));
+    ui->lblIpAddresses->setToolTip(
+        tr("<p>Embedded Tailscale (tsnet) node — 0 host OS TCP ports opened.</p><p>Clients connect to <b>%1</b></p>")
+            .arg(!m_tailscaleHostname.isEmpty() ? m_tailscaleHostname : m_tailscaleIp)
+    );
+    return;
+  }
+
+  if (mode == CoreMode::Server) {
+    ui->lblIpAddresses->setText(tr("Tailscale: Waiting for node..."));
+    ui->lblIpAddresses->setToolTip(tr("Embedded Tailscale (tsnet) mode — no host OS TCP ports are opened."));
+    return;
+  }
+
   static const auto colorText = QStringLiteral(R"(<span style="color:%1;">%2</span>)");
   const bool serverStarted = m_coreProcess.isStarted();
   const bool fixedIP = !Settings::value(Settings::Core::Interface).toString().isEmpty();
@@ -1325,6 +1353,63 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
 
   ui->lblIpAddresses->setText(labelText);
   ui->lblIpAddresses->setToolTip(mode == CoreMode::Server ? toolTipText : QString());
+}
+
+void MainWindow::handleTailscaleAuthUrl(const QString &url)
+{
+  if (url.isEmpty() || url == m_lastTailscaleAuthUrl) {
+    return;
+  }
+  m_lastTailscaleAuthUrl = url;
+  m_logDock->appendLine(QStringLiteral("Tailscale login required: %1").arg(url));
+
+  closeTailscaleAuthDialog();
+  auto *box = new QMessageBox(this);
+  box->setAttribute(Qt::WA_DeleteOnClose);
+  box->setIcon(QMessageBox::Information);
+  box->setWindowTitle(tr("Tailscale Sign-In Required"));
+  box->setText(
+      tr("Deskflow uses an embedded Tailscale node (0 host OS ports opened).\n"
+         "Open the link below in your browser to authorize this device:")
+  );
+  box->setInformativeText(url);
+  box->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+
+  auto *openBtn = box->addButton(tr("Open in Browser"), QMessageBox::AcceptRole);
+  auto *copyBtn = box->addButton(tr("Copy URL"), QMessageBox::ActionRole);
+  box->addButton(QMessageBox::Close);
+
+  connect(openBtn, &QPushButton::clicked, this, [url] { QDesktopServices::openUrl(QUrl(url)); });
+  connect(copyBtn, &QPushButton::clicked, this, [url] { QApplication::clipboard()->setText(url); });
+  connect(box, &QObject::destroyed, this, [this] { m_tailscaleAuthDialog = nullptr; });
+
+  m_tailscaleAuthDialog = box;
+  box->show();
+}
+
+void MainWindow::handleTailscaleReady(const QString &hostname, const QString &ip)
+{
+  m_tailscaleHostname = hostname;
+  m_tailscaleIp = ip;
+  m_lastTailscaleAuthUrl.clear();
+  closeTailscaleAuthDialog();
+  updateIpLabel({hostname, ip});
+  m_statusBar->setSecurityIcon(true);
+  m_statusBar->setSecurityIconVisible(true);
+  m_statusBar->setSecurityLevel(QStringLiteral("Tailscale WireGuard"));
+}
+
+void MainWindow::handleTailscaleError(const QString &message)
+{
+  m_logDock->appendLine(QStringLiteral("Tailscale error: %1").arg(message));
+}
+
+void MainWindow::closeTailscaleAuthDialog()
+{
+  if (m_tailscaleAuthDialog != nullptr) {
+    m_tailscaleAuthDialog->close();
+    m_tailscaleAuthDialog = nullptr;
+  }
 }
 
 void MainWindow::updateTimeoutDelay(int newDelay)
