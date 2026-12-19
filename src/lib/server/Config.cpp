@@ -555,16 +555,7 @@ void Config::readSectionOptions(ConfigReadContext &s)
   addOption("", kOptionClipboardSharing, Settings::value(Settings::Server::EnableClipboard).toBool());
   addOption("", kOptionClipboardSharingSize, Settings::value(Settings::Server::ClipboardSize).toUInt() * 1024);
 
-  if (const auto address = Settings::value(Settings::Core::Interface).toString(); !address.isEmpty()) {
-    m_deskflowAddress = NetworkAddress(address.toStdString(), Settings::value(Settings::Core::Port).toInt());
-  } else {
-    m_deskflowAddress = NetworkAddress(Settings::value(Settings::Core::Port).toInt());
-  }
-  try {
-    m_deskflowAddress.resolve();
-  } catch (SocketAddressException &e) {
-    throw ServerConfigReadException(s, std::string("invalid address argument ") + e.what());
-  }
+  m_deskflowAddress = NetworkAddress(Settings::value(Settings::Core::Port).toInt());
 
   std::string line;
   while (s.readLine(line)) {

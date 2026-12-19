@@ -13,6 +13,7 @@
 #include "common/ExitCodes.h"
 #include "deskflow/IApp.h"
 #include "net/SocketMultiplexer.h"
+#include "tailscale/TailscaleNode.h"
 
 #if defined(Q_OS_WIN)
 #include "deskflow/win32/AppUtilWindows.h"
@@ -96,6 +97,13 @@ public:
     return m_socketMultiplexer.get();
   }
 
+  void initTailscaleNode();
+  void stopTailscaleNode();
+  std::shared_ptr<deskflow::tailscale::TailscaleNode> getTailscaleNode() const
+  {
+    return m_tailscaleNode;
+  }
+
   static App &instance()
   {
     assert(s_instance != nullptr);
@@ -137,6 +145,7 @@ private:
   FileLogOutputter *m_fileLog = nullptr;
   ARCH_APP_UTIL m_appUtil;
   std::unique_ptr<SocketMultiplexer> m_socketMultiplexer;
+  std::shared_ptr<deskflow::tailscale::TailscaleNode> m_tailscaleNode;
   QString m_pname;
   int m_exitCode = s_exitSuccess;
 };

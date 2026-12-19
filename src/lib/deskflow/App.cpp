@@ -14,7 +14,9 @@
 #include "common/ExitCodes.h"
 #include "common/Settings.h"
 #include "deskflow/DeskflowException.h"
+#include "deskflow/ipc/CoreIpc.h"
 #include "mt/ThreadException.h"
+#include "tailscale/CgoTailscaleTransport.h"
 
 #if defined(Q_OS_WIN)
 #include "base/IEventQueue.h"
@@ -53,6 +55,7 @@ App::App(IEventQueue *events, const QString &processName)
 
 App::~App()
 {
+  stopTailscaleNode();
   s_instance = nullptr;
 }
 
@@ -172,6 +175,67 @@ void App::quit() const
 {
   LOG_INFO("quitting");
   getEvents()->addEvent(Event(EventTypes::Quit));
+}
+
+void App::initTailscaleNode()
+{
+  if (m_tailscaleNode && m_tailscaleNode->isStarted()) {
+    return;
+  }
+
+  auto transport = std::make_shared<deskflow::tailscale::CgoTailscaleTransport>();
+  m_tailscaleNode = std::make_shared<deskflow::tailscale::TailscaleNode>(std::move(transport));
+
+  m_tailscaleNode->setStatusObserver([](deskflow::tailscale::StatusKind kind, const std::string &detail) {
+    using deskflow::tailscale::StatusKind;
+    switch (kind) {
+    case StatusKind::Starting:
+      LOG_INFO("starting embedded Tailscale tsnet node '%s' (0 host OS TCP ports)", detail.c_str());
+      break;
+    case StatusKind::AuthUrl:
+      LOG_INFO("Tailscale login required — open this URL in a browser: %s", detail.c_str());
+      ipcSendToClient(QStringLiteral("tailscaleAuthUrl"), QString::fromStdString(detail));
+      break;
+    case StatusKind::Ready:
+      LOG_INFO("Tailscale node ready: %s", detail.c_str());
+      ipcSendToClient(QStringLiteral("tailscaleReady"), QString::fromStdString(detail));
+      ipcSendToClient(QStringLiteral("secureSocket"), QStringLiteral("Tailscale WireGuard"));
+      break;
+    case StatusKind::Error:
+      LOG_ERR("Tailscale node error: %s", detail.c_str());
+      ipcSendToClient(QStringLiteral("tailscaleError"), QString::fromStdString(detail));
+      break;
+    case StatusKind::Stopped:
+      LOG_INFO("Tailscale node stopped");
+      break;
+    }
+  });
+
+  QString hostname = Settings::value(Settings::Tailscale::Hostname).toString().trimmed();
+  if (hostname.isEmpty()) {
+    const QString comp = Settings::value(Settings::Core::ComputerName).toString().trimmed();
+    hostname = QStringLiteral("deskflow-%1").arg(comp.isEmpty() ? QStringLiteral("node") : comp);
+  }
+
+  QString stateDir = Settings::value(Settings::Tailscale::StateDir).toString().trimmed();
+  if (stateDir.isEmpty()) {
+    stateDir = QStringLiteral("%1/tailscale").arg(Settings::UserDir);
+  }
+
+  std::string err;
+  if (!m_tailscaleNode->start(hostname.toStdString(), stateDir.toStdString(), err)) {
+    LOG_CRIT("failed to start embedded Tailscale node: %s", err.c_str());
+    ipcSendToClient(QStringLiteral("tailscaleError"), QString::fromStdString(err));
+    throw std::runtime_error("Tailscale tsnet initialization failed: " + err);
+  }
+}
+
+void App::stopTailscaleNode()
+{
+  if (m_tailscaleNode) {
+    m_tailscaleNode->stop();
+    m_tailscaleNode.reset();
+  }
 }
 
 void App::runEventsLoop(const void *)

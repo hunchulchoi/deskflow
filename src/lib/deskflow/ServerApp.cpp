@@ -20,13 +20,12 @@
 #include "deskflow/ProtocolTypes.h"
 #include "deskflow/ipc/CoreIpc.h"
 #include "net/SocketException.h"
-#include "net/SocketMultiplexer.h"
-#include "net/TCPSocketFactory.h"
 #include "server/ClientListener.h"
 #include "server/ClientProxy.h"
 #include "server/Config.h"
 #include "server/PrimaryClient.h"
 #include "server/Server.h"
+#include "tailscale/TailscaleSocketFactory.h"
 
 // must be before computer header includes
 #include <QFileInfo>
@@ -63,18 +62,8 @@ ServerApp::ServerApp(IEventQueue *events, const QString &processName) : App(even
 
 void ServerApp::parseArgs()
 {
-  if (const auto address = Settings::value(Settings::Core::Interface).toString(); !address.isEmpty()) {
-    *m_deskflowAddress = NetworkAddress(address.toStdString(), Settings::value(Settings::Core::Port).toInt());
-  } else {
-    *m_deskflowAddress = NetworkAddress(Settings::value(Settings::Core::Port).toInt());
-  }
-
-  try {
-    m_deskflowAddress->resolve();
-  } catch (SocketAddressException &e) {
-    LOG_CRIT("%s: %s" BYE, qPrintable(processName()), e.what(), qPrintable(processName()));
-    bye(s_exitArgs);
-  }
+  // Tailscale tsnet-only mode: listen on virtual Tailnet port only (no OS interface bind or DNS lookup).
+  *m_deskflowAddress = NetworkAddress(Settings::value(Settings::Core::Port).toInt());
 }
 
 void ServerApp::reloadSignalHandler(Arch::ThreadSignal, void *)
@@ -442,17 +431,8 @@ void ServerApp::handleResume()
 
 ClientListener *ServerApp::openClientListener(const NetworkAddress &address)
 {
-  using enum SecurityLevel;
-  auto securityLevel = PlainText;
-  if (Settings::value(Settings::Security::TlsEnabled).toBool()) {
-    if (Settings::value(Settings::Security::CheckPeers).toBool()) {
-      securityLevel = PeerAuth;
-    } else {
-      securityLevel = Encrypted;
-    }
-  }
-
-  auto *listen = new ClientListener(getAddress(address), getSocketFactory(), getEvents(), securityLevel);
+  // Tailscale tsnet provides WireGuard end-to-end encryption and Tailnet identity.
+  auto *listen = new ClientListener(getAddress(address), getSocketFactory(), getEvents(), SecurityLevel::PlainText);
 
   getEvents()->addHandler(EventTypes::ClientListenerAccepted, listen, [this, listen](const auto &e) {
     handleClientConnected(e, listen);
@@ -484,7 +464,7 @@ void ServerApp::handleComputerSwitched() const
 
 std::unique_ptr<ISocketFactory> ServerApp::getSocketFactory() const
 {
-  return std::make_unique<TCPSocketFactory>(getEvents(), getSocketMultiplexer());
+  return std::make_unique<deskflow::tailscale::TailscaleSocketFactory>(getEvents(), getTailscaleNode());
 }
 
 NetworkAddress ServerApp::getAddress(const NetworkAddress &address) const
@@ -494,9 +474,8 @@ NetworkAddress ServerApp::getAddress(const NetworkAddress &address) const
 
 int ServerApp::mainLoop()
 {
-  // create socket multiplexer.  this must happen after daemonization
-  // on unix because threads evaporate across a fork().
-  setSocketMultiplexer(std::make_unique<SocketMultiplexer>());
+  // Start embedded Tailscale tsnet node (opens 0 host OS TCP ports).
+  initTailscaleNode();
 
   // if configuration has no computers then add this system
   // as the default
@@ -504,12 +483,10 @@ int ServerApp::mainLoop()
     m_config->addComputer(m_name);
   }
 
-  // set the contact address, if provided, in the config.
-  // otherwise, if the config doesn't have an address, use
-  // the default.
-  if (m_deskflowAddress->isValid()) {
+  // set the contact address (port) for the Tailscale listener.
+  if (m_deskflowAddress->getPort() > 0) {
     m_config->setDeskflowAddress(*m_deskflowAddress);
-  } else if (!m_config->getDeskflowAddress().isValid()) {
+  } else if (m_config->getDeskflowAddress().getPort() <= 0) {
     m_config->setDeskflowAddress(NetworkAddress(kDefaultPort));
   }
 
@@ -557,6 +534,7 @@ int ServerApp::mainLoop()
   getEvents()->removeHandler(EventTypes::ServerAppForceReconnect, getEvents()->getSystemTarget());
   getEvents()->removeHandler(EventTypes::ServerAppReloadConfig, getEvents()->getSystemTarget());
   cleanupServer();
+  stopTailscaleNode();
   LOG_INFO("stopped server");
 
   return exitCode;

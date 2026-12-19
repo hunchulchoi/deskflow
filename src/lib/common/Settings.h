@@ -124,6 +124,12 @@ public:
     inline static const auto XdpRestoreToken = QStringLiteral("server/xdpRestoreToken");
   };
 
+  struct Tailscale
+  {
+    inline static const auto Hostname = QStringLiteral("tailscale/hostname");
+    inline static const auto StateDir = QStringLiteral("tailscale/stateDir");
+  };
+
   struct Computer
   {
     inline static const auto Aliases = QStringLiteral("computer_%1/aliases");
@@ -270,6 +276,7 @@ private:
     , QStringLiteral("log")
     , QStringLiteral("security")
     , QStringLiteral("server")
+    , QStringLiteral("tailscale")
     , QStringLiteral("internalConfig")
   };
 
@@ -337,6 +344,8 @@ private:
     , Server::SwitchDelay
     , Server::SwitchDoubleTap
     , Server::Win32KeepForeground
+    , Tailscale::Hostname
+    , Tailscale::StateDir
   };
 
   // When checking the default values this list contains the ones that default to false.
@@ -378,6 +387,8 @@ private:
     , Security::CheckPeers
     , Server::EnableClipboard
     , Server::Win32KeepForeground
+    , Tailscale::Hostname
+    , Tailscale::StateDir
   };
 
   // Settings saved in our State file

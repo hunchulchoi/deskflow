@@ -74,7 +74,9 @@ ClientProxy *ClientListener::getNextClient()
 
 void ClientListener::start()
 {
-  m_listen = m_socketFactory->createListen(ARCH->getAddrFamily(m_address.getAddress()), m_securityLevel);
+  const auto family =
+      m_address.getAddress() != nullptr ? ARCH->getAddrFamily(m_address.getAddress()) : IArchNetwork::AddressFamily::INet;
+  m_listen = m_socketFactory->createListen(family, m_securityLevel);
 
   // setup event handler
   m_events->addHandler(EventTypes::ListenSocketConnecting, m_listen, [this](const auto &) {

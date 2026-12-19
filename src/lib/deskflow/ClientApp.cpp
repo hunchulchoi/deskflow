@@ -20,8 +20,7 @@
 #include "deskflow/ipc/CoreIpc.h"
 #include "net/NetworkAddress.h"
 #include "net/SocketException.h"
-#include "net/SocketMultiplexer.h"
-#include "net/TCPSocketFactory.h"
+#include "tailscale/TailscaleSocketFactory.h"
 
 #if defined(Q_OS_WIN)
 #include "platform/MSWindowsComputer.h"
@@ -62,23 +61,13 @@ void ClientApp::parseArgs()
       }
 
       try {
+        // Tailscale MagicDNS resolves hostnames inside tsnet.Dial; skip host OS DNS resolve().
         NetworkAddress netAddr(trimmedAddr.toStdString(), port);
-        netAddr.resolve();
         m_serverAddresses.append(netAddr);
-        LOG_DEBUG("added server address: %s", qPrintable(trimmedAddr));
+        LOG_DEBUG("added Tailscale server address: %s:%d", netAddr.getHostname().c_str(), netAddr.getPort());
       } catch (SocketAddressException &e) {
-        // allow an address that we can't look up if we're restartable.
-        // we'll try to resolve the address each time we connect to the
-        // server.  a bad port will never get better.
-        if (e.getError() == SocketAddressException::SocketError::BadPort) {
-          LOG_CRIT("%s: %s" BYE, qPrintable(processName()), e.what(), qPrintable(processName()));
-          bye(s_exitFailed);
-        } else {
-          // Still add it - we'll try to resolve later
-          NetworkAddress netAddr(trimmedAddr.toStdString(), port);
-          m_serverAddresses.append(netAddr);
-          LOG_WARN("could not resolve address '%s': %s (will retry later)", qPrintable(trimmedAddr), e.what());
-        }
+        LOG_CRIT("%s: %s" BYE, qPrintable(processName()), e.what(), qPrintable(processName()));
+        bye(s_exitFailed);
       }
     }
 
@@ -318,9 +307,8 @@ void ClientApp::stopClient()
 
 int ClientApp::mainLoop()
 {
-  // create socket multiplexer.  this must happen after daemonization
-  // on unix because threads evaporate across a fork().
-  setSocketMultiplexer(std::make_unique<SocketMultiplexer>());
+  // Start embedded Tailscale tsnet node (opens 0 host OS TCP ports).
+  initTailscaleNode();
 
   // start client, etc
   startNode();
@@ -333,6 +321,7 @@ int ClientApp::mainLoop()
   // close down
   LOG_DEBUG("stopping client");
   stopClient();
+  stopTailscaleNode();
   LOG_INFO("stopped client");
 
   return exitCode;
@@ -385,7 +374,7 @@ void ClientApp::startNode()
 
 ISocketFactory *ClientApp::getSocketFactory() const
 {
-  return new TCPSocketFactory(getEvents(), getSocketMultiplexer());
+  return new deskflow::tailscale::TailscaleSocketFactory(getEvents(), getTailscaleNode());
 }
 
 double ClientApp::retryTime() const

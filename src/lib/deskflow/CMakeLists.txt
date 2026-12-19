@@ -92,6 +92,7 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
 target_link_libraries(${lib_name}
   PUBLIC
     common
+    deskflow_tailscale
     Qt6::Network
   PRIVATE
     platform

@@ -52,10 +52,23 @@ if(BUILD_OSX_BUNDLE)
     RUNTIME_OUTPUT_DIRECTORY $<TARGET_BUNDLE_CONTENT_DIR:${CMAKE_PROJECT_PROPER_NAME}>/MacOS
     XCODE_ATTRIBUTE_ENABLE_HARDENED_RUNTIME YES
   )
+  add_custom_command(
+    TARGET ${target} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:${CMAKE_PROJECT_PROPER_NAME}>/Frameworks"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "$<TARGET_FILE:deskflow_tsnet_shared>"
+      "$<TARGET_BUNDLE_CONTENT_DIR:${CMAKE_PROJECT_PROPER_NAME}>/Frameworks/$<TARGET_FILE_NAME:deskflow_tsnet_shared>"
+  )
   if (APPLE_CODESIGN_DEV)
     configure_mac_codesign(${target})
   endif()
 elseif (WIN32)
+  add_custom_command(
+    TARGET ${target} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "$<TARGET_FILE:deskflow_tsnet_shared>"
+      "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_NAME:deskflow_tsnet_shared>"
+  )
   install(RUNTIME_DEPENDENCY_SET coreDeps
     ${WIN32_RUNTIME_DEPENDENCY_SET_ARGS}
     PRE_EXCLUDE_REGEXES ${WIN32_PRE_EXCLUDE_REGEXES}
@@ -63,5 +76,11 @@ elseif (WIN32)
     RUNTIME DESTINATION ${CMAKE_INSTALL_LIBDIR}
   )
 else()
+  add_custom_command(
+    TARGET ${target} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "$<TARGET_FILE:deskflow_tsnet_shared>"
+      "$<TARGET_FILE_DIR:${target}>/$<TARGET_FILE_NAME:deskflow_tsnet_shared>"
+  )
   generate_app_man(${target} "${CMAKE_PROJECT_DESCRIPTION}")
 endif()

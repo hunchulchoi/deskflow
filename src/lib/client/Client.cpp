@@ -88,7 +88,7 @@ void Client::setServerAddress(const NetworkAddress &address)
   m_serverAddress = address;
 }
 
-void Client::connect(size_t addressIndex)
+void Client::connect(size_t /*addressIndex*/)
 {
   if (m_stream != nullptr) {
     return;
@@ -98,29 +98,16 @@ void Client::connect(size_t addressIndex)
     return;
   }
 
-  auto securityLevel = m_useSecureNetwork ? SecurityLevel::PeerAuth : SecurityLevel::PlainText;
+  // Tailscale tsnet handles WireGuard encryption and MagicDNS resolution internally.
+  const auto securityLevel = SecurityLevel::PlainText;
 
   try {
-    // resolve the server hostname.  do this every time we connect
-    // in case we couldn't resolve the address earlier or the address
-    // has changed (which can happen frequently if this is a laptop
-    // being shuttled between various networks).  patch by Brent
-    // Priddy.
-    m_resolvedAddressesCount = m_serverAddress.resolve(addressIndex);
-
-    // m_serverAddress will be null if the hostname address is not reolved
-    if (m_serverAddress.getAddress() != nullptr) {
-      // to help users troubleshoot, show server host name (issue: 60)
-      LOG_DEBUG(
-          "connecting to '%s': %s:%i", m_serverAddress.getHostname().c_str(),
-          ARCH->addrToString(m_serverAddress.getAddress()).c_str(), m_serverAddress.getPort()
-      );
-      ipcSendConnectionState(deskflow::core::ConnectionState::Connecting);
-    }
+    m_resolvedAddressesCount = 1;
+    LOG_DEBUG("connecting via Tailscale to '%s':%i", m_serverAddress.getHostname().c_str(), m_serverAddress.getPort());
+    ipcSendConnectionState(deskflow::core::ConnectionState::Connecting);
 
     // create the socket
-    IDataSocket *socket = m_socketFactory->create(ARCH->getAddrFamily(m_serverAddress.getAddress()), securityLevel);
-    bindNetworkInterface(socket);
+    IDataSocket *socket = m_socketFactory->create(IArchNetwork::AddressFamily::INet, securityLevel);
 
     // filter socket messages, including a packetizing filter
     m_stream = new PacketStreamFilter(m_events, socket, true);
