@@ -591,6 +591,22 @@ Do you want to connect to the server?
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tailscale: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Embedded Tailscale (tsnet) node — 0 host OS TCP ports opened.&lt;/p&gt;&lt;p&gt;Clients connect to &lt;b&gt;%1&lt;/b&gt;&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tailscale: Waiting for node...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embedded Tailscale (tsnet) mode — no host OS TCP ports are opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No IP Detected</source>
         <translation>未检测到 IP</translation>
     </message>
@@ -613,6 +629,23 @@ Do you want to connect to the server?
     <message>
         <source>one of the following IPs:&lt;br/&gt;%1</source>
         <translation>以下 IP 地址之一：&lt;br/&gt;%1</translation>
+    </message>
+    <message>
+        <source>Tailscale Sign-In Required</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deskflow uses an embedded Tailscale node (0 host OS ports opened).
+Open the link below in your browser to authorize this device:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open in Browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy URL</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>
@@ -1234,6 +1267,14 @@ Enabling this setting will disable the server config GUI.</source>
         <translation>详细调试输出</translation>
     </message>
     <message>
+        <source>Managed automatically by embedded Tailscale (WireGuard).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disabled in Tailscale-only mode (0 host OS TCP ports opened).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Automatic</source>
         <translation type="unfinished">自动的</translation>
     </message>
@@ -1296,6 +1337,14 @@ Enabling this setting will disable the server config GUI.</source>
     <message>
         <source>Remove all settings</source>
         <translation type="unfinished">移除所有设置</translation>
+    </message>
+    <message>
+        <source>Tailscale Node Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>deskflow-&lt;computer-name&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

@@ -615,6 +615,22 @@ Vuoi connetterti al server?
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tailscale: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Embedded Tailscale (tsnet) node — 0 host OS TCP ports opened.&lt;/p&gt;&lt;p&gt;Clients connect to &lt;b&gt;%1&lt;/b&gt;&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tailscale: Waiting for node...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Embedded Tailscale (tsnet) mode — no host OS TCP ports are opened.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No IP Detected</source>
         <translation>Nessun IP rilevato</translation>
     </message>
@@ -641,6 +657,23 @@ Vuoi connetterti al server?
     <message>
         <source>one of the following IPs:&lt;br/&gt;%1</source>
         <translation>uno dei seguenti IP:&lt;br/&gt;%1</translation>
+    </message>
+    <message>
+        <source>Tailscale Sign-In Required</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deskflow uses an embedded Tailscale node (0 host OS ports opened).
+Open the link below in your browser to authorize this device:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open in Browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy URL</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>
@@ -1208,6 +1241,14 @@ L&apos;abilitazione di questa impostazione disabiliterà l&apos;interfaccia graf
         <translation>Output di debug dettagliato</translation>
     </message>
     <message>
+        <source>Managed automatically by embedded Tailscale (WireGuard).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disabled in Tailscale-only mode (0 host OS TCP ports opened).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TLS Certificate Regenerated</source>
         <translation>Certificato TLS rigenerato</translation>
     </message>
@@ -1294,6 +1335,14 @@ L&apos;abilitazione di questa impostazione disabiliterà l&apos;interfaccia graf
     <message>
         <source>Remove all settings</source>
         <translation type="unfinished">Rimuovi tutte le impostazioni</translation>
+    </message>
+    <message>
+        <source>Tailscale Node Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>deskflow-&lt;computer-name&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
