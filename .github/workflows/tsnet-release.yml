@@ -1,0 +1,159 @@
+# Builds the Tailscale (tsnet) variant for macOS and Windows.
+# Branch pushes only build and test. Tags named "tsnet-v*" also publish a release.
+# The prefix is deliberately not "v*", which would trigger the upstream CI workflow.
+
+name: Tailscale Release
+
+on:
+  push:
+    branches: ["feat/tailscale-tsnet"]
+    tags: ["tsnet-v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target.name }}
+    runs-on: ${{ matrix.target.runs-on }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows arm64 is omitted: cgo needs an aarch64 MinGW toolchain there.
+        target:
+          - name: "windows-x64"
+            runs-on: "windows-2022"
+            qt-version: 6.12
+            vcpkg-triplet: x64-windows-release
+            config-args: "-G Ninja"
+
+          - name: "macos-arm64"
+            runs-on: macos-15
+            qt-version: 6.12
+            deployment-target: "14"
+            config-args: "-G Ninja -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14"
+
+          - name: "macos-x64"
+            runs-on: macos-15-intel
+            qt-version: 6.9.3
+            deployment-target: "13"
+            config-args: "-G Ninja -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13 -DCMAKE_OSX_SYSROOT=/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # The version comes from "git describe"; the fork does not carry the upstream tags.
+      - name: Fetch upstream version tags
+        shell: bash
+        run: git fetch --no-tags https://github.com/deskflow/deskflow.git 'refs/tags/v*:refs/tags/v*'
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: src/lib/tailscale/go/go.mod
+          cache-dependency-path: src/lib/tailscale/go/go.sum
+
+      - name: Setup VC++ environment
+        if: runner.os == 'Windows'
+        uses: TheMrMilchmann/setup-msvc-dev@v4
+        with:
+          arch: amd64
+          spectre: true
+
+      - name: Install dependencies
+        id: get-deps
+        uses: ./.github/actions/install-dependencies
+        with:
+          qt-version: ${{ matrix.target.qt-version }}
+          vcpkg-triplet: ${{ matrix.target.vcpkg-triplet }}
+
+      - name: Set package label
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/tsnet-v* ]]; then
+            echo "PACKAGE_LABEL=${GITHUB_REF_NAME#tsnet-v}-tsnet" >> "$GITHUB_ENV"
+          else
+            echo "PACKAGE_LABEL=tsnet-dev" >> "$GITHUB_ENV"
+          fi
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            echo "MACOSX_DEPLOYMENT_TARGET=${{ matrix.target.deployment-target }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Configure
+        run: cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DSKIP_BUILD_TESTS=ON ${{ matrix.target.config-args }} ${{ steps.get-deps.outputs.vcpkg-cmake-config }} -DPACKAGE_VERSION_LABEL="${{ env.PACKAGE_LABEL }}"
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Unit tests
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build/src/unittests --output-on-failure --parallel 4 --timeout 120
+
+      # hdiutil intermittently fails with "Resource busy" on hosted runners.
+      - name: Package
+        shell: bash
+        run: |
+          for i in 1 2 3; do
+            cmake --build build --config Release --target package && exit 0
+            echo "Package attempt $i failed"
+            sleep 2
+          done
+          exit 1
+
+      - name: Test package
+        uses: ./.github/actions/test-package
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.target.name }}
+          path: |
+            build/deskflow-*.dmg
+            build/deskflow-*.msi
+            build/deskflow-*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/tsnet-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum deskflow-* > sums.txt
+          cat > ../notes.md <<'NOTES'
+          Unofficial Deskflow build that uses an embedded Tailscale (tsnet) node as its only transport.
+
+          - macOS: `.dmg` for Apple Silicon (arm64) and Intel (x86_64)
+          - Windows: `.msi` installer and portable `.zip` (x64)
+
+          These packages are not signed with a developer certificate and are not notarized, so macOS Gatekeeper and Windows SmartScreen will warn on first launch.
+
+          Checksums are in `sums.txt`.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" deskflow-* sums.txt \
+            --verify-tag --prerelease \
+            --title "Deskflow Tailscale ${GITHUB_REF_NAME#tsnet-v}" \
+            --notes-file ../notes.md
