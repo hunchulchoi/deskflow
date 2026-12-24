@@ -113,6 +113,25 @@ jobs:
       - name: Test package
         uses: ./.github/actions/test-package
 
+      # Hosted runners do not enforce library validation, so the package test above
+      # passes even when an ad-hoc signed app cannot start on a regular Mac.
+      - name: Check macOS signature
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dmg"
+          echo "Y" | hdiutil attach build/deskflow-*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/dmg/Deskflow.app"
+          codesign --verify --deep --strict "$app"
+          for bin in "$app"/Contents/MacOS/*; do
+            info=$(codesign -dv "$bin" 2>&1)
+            echo "$info"
+            if grep -q 'Signature=adhoc' <<< "$info" && grep -q 'flags=.*runtime' <<< "$info"; then
+              echo "::error::$bin is ad-hoc signed with the hardened runtime and will not start"
+              exit 1
+            fi
+          done
+
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
