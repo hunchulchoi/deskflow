@@ -50,6 +50,8 @@ function(create_test)
     )
   endif()
   set_tests_properties(${m_NAME} PROPERTIES DEPENDS ${m_DEPENDS})
+  # Tests sharing a working directory reuse the same settings files, never run those concurrently
+  set_tests_properties(${m_NAME} PROPERTIES RESOURCE_LOCK "${m_WORKING_DIRECTORY}")
   set_property(GLOBAL APPEND PROPERTY ${CMAKE_PROJECT_NAME}_tests ${m_NAME})
 
   if(ENABLE_COVERAGE)
